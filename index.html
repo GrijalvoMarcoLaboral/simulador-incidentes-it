@@ -1,0 +1,2951 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Flujo de Trabajo - Marco Ariel Grijalvo</title>
+    
+    <script type="text/javascript" src="https://cdn.jsdelivr.net/npm/@emailjs/browser@3/dist/email.min.js"></script>
+
+    <style>
+        /* --- ESTILOS VISUALES --- */
+        :root {
+            --primary: #2563eb;
+            --primary-dark: #1e40af;
+            --bg-dark: #0f172a;
+            --text-light: #f8fafc;
+            --glass: rgba(15, 23, 42, 0.95);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+        }
+
+        body {
+            background-color: #e2e8f0;
+            color: #334155;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        /* --- CONTENIDO PRINCIPAL ADAPTABLE A MÓVILES --- */
+        #main-content {
+            filter: blur(15px) grayscale(80%);
+            transition: filter 1.5s ease, opacity 1.5s ease;
+            pointer-events: none;
+            padding: 1rem;
+            width: 100%;
+            max-width: 1000px;
+            margin: 0 auto;
+            opacity: 0.6;
+            box-sizing: border-box;
+        }
+
+        #main-content.unlocked {
+            filter: blur(0) grayscale(0%);
+            pointer-events: all;
+            opacity: 1;
+        }
+
+        #main-content img, 
+        #main-content table, 
+        #main-content div, 
+        #main-content iframe {
+            max-width: 100% !important;
+            height: auto !important;
+            box-sizing: border-box;
+        }
+
+        header { text-align: center; margin-bottom: 2rem; padding: 1.5rem 0; }
+        header h1 { font-size: 2rem; color: var(--bg-dark); margin-bottom: 0.5rem; word-wrap: break-word; }
+        header p { font-size: 1rem; color: #64748b; }
+
+        @media (min-width: 768px) {
+            #main-content { padding: 2rem; }
+            header h1 { font-size: 2.5rem; }
+            header p { font-size: 1.2rem; }
+        }
+
+        /* --- PANTALLA DE BLOQUEO (MODAL RESPONSIVO) --- */
+        #gatekeeper {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: var(--glass);
+            backdrop-filter: blur(10px);
+            z-index: 9999;
+            display: flex; justify-content: center; align-items: center;
+            opacity: 1;
+            transition: opacity 0.8s ease, visibility 0.8s;
+            padding: 1rem;
+        }
+
+        #gatekeeper.hidden {
+            opacity: 0; visibility: hidden; pointer-events: none;
+        }
+
+        .modal-card {
+            background: white;
+            padding: 1.5rem;
+            border-radius: 12px;
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.5);
+            max-width: 500px; width: 100%;
+            text-align: center;
+            border-top: 6px solid var(--primary);
+            box-sizing: border-box;
+        }
+
+        @media (min-width: 480px) {
+            .modal-card { padding: 2.5rem; }
+        }
+
+        .modal-card h2 { color: var(--bg-dark); margin-bottom: 1rem; font-size: 1.4rem; }
+        .modal-card p { color: #64748b; margin-bottom: 1.5rem; font-size: 0.95rem; line-height: 1.5; }
+
+        .form-group { margin-bottom: 1.5rem; text-align: left; }
+        .form-group label { display: block; margin-bottom: 0.5rem; font-weight: 600; color: #334155; font-size: 0.95rem; }
+        .form-group input {
+            width: 100%; padding: 0.75rem; border: 2px solid #cbd5e1;
+            border-radius: 6px; font-size: 1rem; box-sizing: border-box;
+        }
+        .form-group input:focus { outline: none; border-color: var(--primary); }
+
+        .checkbox-group {
+            display: flex; align-items: flex-start; gap: 10px;
+            margin-bottom: 1.5rem; font-size: 0.85rem; text-align: left;
+        }
+        .checkbox-group input { margin-top: 3px; width: 16px; height: 16px; cursor: pointer; flex-shrink: 0; }
+
+        .btn-accept {
+            background: var(--primary); color: white; border: none;
+            padding: 1rem 2rem; font-size: 1rem; font-weight: bold;
+            border-radius: 6px; cursor: pointer; width: 100%;
+            display: flex; justify-content: center; align-items: center; gap: 10px;
+            box-sizing: border-box;
+        }
+        .btn-accept:hover { background: var(--primary-dark); }
+        .btn-accept:disabled { background: #94a3b8; cursor: not-allowed; }
+
+        .error-msg { color: #ef4444; font-size: 0.85rem; margin-top: 5px; display: none; }
+        .spinner {
+            width: 20px; height: 20px; border: 3px solid rgba(255,255,255,0.3);
+            border-radius: 50%; border-top-color: white;
+            animation: spin 1s ease-in-out infinite; display: none;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+    </style>
+</head>
+<body>
+
+    <div id="gatekeeper">
+        <div class="modal-card">
+            <h2>🔒 Acceso Restringido</h2>
+            <p>Acepte las condiciones, para poder acceder a ver un flujo real de trabajo del señor Marco Ariel Grijalvo.</p>
+            
+            <div class="form-group">
+                <label for="empresa">Empresa a la que pertenece:</label>
+                <input type="text" id="empresa" placeholder="Ej. Soluciones Tecnológicas S.A.">
+                <div class="error-msg" id="error-empresa">Por favor ingrese el nombre de su empresa.</div>
+            </div>
+
+            <div class="checkbox-group">
+                <input type="checkbox" id="check-gps">
+                <label for="check-gps">Acepto el posicionamiento GPS y el procesamiento de mis datos de dispositivo para el acceso.</label>
+            </div>
+            <div class="error-msg" id="error-check">Debe aceptar el posicionamiento para continuar.</div>
+
+            <button class="btn-accept" id="btn-enviar">
+                <span class="btn-text">Aceptar y Acceder</span>
+                <div class="spinner"></div>
+            </button>
+        </div>
+    </div>
+
+    <div id="main-content">
+        <header>
+            <h1>Flujo de Trabajo Operativo</h1>
+			<p>Bienvenido. Has accedido exitosamente al espacio de trabajo de Marco Ariel Grijalvo.</p>
+			<p>«Se recomienda la visualización en PC, o gire su celular para apreciar la cadena de trabajo.»</p>
+            
+        </header>
+        
+        </div>
+    
+  <!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Emulación - ServiceNow & Control-M</title>
+    <style>
+        :root {
+            --primary-blue: #0f4c81;
+            --light-blue: #e6f0fa;
+            --border-color: #94a3b8; 
+            --text-color: #1e293b;
+            --green-text: #15803d;
+            --gray-bg-intense: #cbd5e1; 
+            --row-gray-intense: #e2e8f0; 
+            --citrix-blue: #1d4ed8;
+            --error-red: #dc2626;
+            --error-bg: #fef2f2;
+            /* Nuevas variables */
+            --excel-green: #217346;
+            --teams-purple: #6264a7;
+            --chat-bg-me: #e1e5ea;
+            --chat-bg-them: #ffffff;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        }
+
+        body {
+            background-color: #ffffff;
+            color: var(--text-color);
+            font-size: 13px;
+        }
+
+        /* Barra de Navegación Principal ServiceNow */
+        .navbar {
+            background-color: var(--primary-blue);
+            color: white;
+            display: flex;
+            align-items: center;
+            justify-content: space-between; 
+            padding: 10px 20px;
+            height: 50px;
+        }
+
+        .logo-container {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 15px;
+            font-weight: bold;
+        }
+
+        .custom-logo {
+            width: 24px;
+            height: 24px;
+            border: 2px dashed #63b3ed;
+            border-radius: 50%;
+            display: inline-block;
+            flex-shrink: 0;
+        }
+
+        .nav-left-section {
+            display: flex;
+            align-items: center;
+        }
+
+        .nav-links {
+            display: flex;
+            gap: 20px;
+            margin-left: 30px;
+            font-size: 14px;
+        }
+
+        .nav-right-text {
+            font-size: 13px;
+            font-weight: 500;
+            opacity: 0.95;
+            background-color: rgba(255, 255, 255, 0.15);
+            padding: 4px 12px;
+            border-radius: 4px;
+            border: 1px solid rgba(255, 255, 255, 0.25);
+        }
+
+        /* Filtros ServiceNow */
+        .filter-bar {
+            background-color: var(--gray-bg-intense); 
+            border-bottom: 2px solid var(--border-color);
+            padding: 10px 20px;
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            flex-wrap: wrap;
+        }
+
+        .search-input-top {
+            padding: 5px 8px;
+            border: 1px solid var(--border-color);
+            border-radius: 4px;
+            width: 180px;
+            background-color: #fff;
+            font-weight: bold;
+        }
+
+        .assignment-info {
+            background-color: #fff;
+            border: 1px solid var(--border-color);
+            padding: 5px 12px;
+            border-radius: 4px;
+            font-weight: bold;
+            color: #0f4c81;
+            margin-left: auto; 
+        }
+
+        /* Franja informativa ServiceNow */
+        .breadcrumb-section {
+            background-color: #f8fafc;
+            padding: 15px 20px;
+            border-bottom: 2px solid var(--border-color);
+            font-size: 13px;
+            color: #1e293b;
+            line-height: 1.6;
+        }
+
+        .group-list-container {
+            margin-top: 8px;
+            padding: 10px;
+            background-color: #ede9fe;
+            border: 1px dashed #7c3aed;
+            border-radius: 4px;
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+            gap: 6px;
+            font-size: 11px;
+            color: #4c1d95;
+        }
+
+        .group-item {
+            background: #fff;
+            padding: 4px 6px;
+            border: 1px solid #c084fc;
+            border-radius: 3px;
+            font-weight: 500;
+        }
+
+        /* Tabla ServiceNow */
+        .table-container {
+            padding: 20px;
+            background-color: #fff;
+            overflow-x: auto;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            text-align: left;
+        }
+
+        th {
+            background-color: #e2e8f0;
+            color: #0f4c81;
+            font-weight: bold;
+            padding: 12px 10px;
+            border: 2px solid var(--border-color);
+            white-space: nowrap;
+        }
+
+        .search-row {
+            background-color: var(--gray-bg-intense) !important; 
+        }
+
+        td {
+            padding: 12px 10px;
+            border: 1px solid var(--border-color);
+            vertical-align: middle;
+        }
+
+        .bg-gris-respetado {
+            background-color: var(--row-gray-intense) !important;
+        }
+
+        .col-search {
+            width: 100%;
+            padding: 6px;
+            border: 1px solid var(--border-color);
+            border-radius: 3px;
+            font-size: 11px;
+            background-color: #fff;
+        }
+
+        .fixed-search {
+            background-color: #fff;
+            border: 2px solid #005691; 
+            padding: 4px 8px;
+            border-radius: 3px;
+            font-weight: bold;
+            display: inline-block;
+            color: #1e293b;
+        }
+
+        .status-badge {
+            color: var(--green-text);
+            font-weight: bold;
+        }
+
+        /* --- BURBUJAS DE INSTRUCCIÓN --- */
+        .burbuja-contenedor {
+            padding: 15px 20px;
+            display: flex;
+            justify-content: center;
+            background-color: #f1f5f9;
+        }
+
+        .burbuja-texto {
+            background-color: #eff6ff;
+            color: #1d4ed8;
+            border: 1px solid #bfdbfe;
+            padding: 12px 24px;
+            border-radius: 50px;
+            font-size: 14px;
+            font-weight: 600;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            text-align: center;
+        }
+
+        /* Burbuja Destacada Naranja */
+        .burbuja-texto.burbuja-alerta {
+            background-color: #fff7ed;
+            color: #c2410c;
+            border: 1px solid #ffedd5;
+            box-shadow: 0 4px 6px -1px rgba(194, 65, 12, 0.08);
+        }
+
+        /* Bloc de Notas */
+        .notepad-container {
+            margin: 0 20px 20px 20px;
+            border: 1px solid #adadad;
+            box-shadow: 2px 2px 10px rgba(0,0,0,0.1);
+            background-color: #ffffff;
+        }
+
+        .notepad-header {
+            background-color: #f0f0f0;
+            padding: 6px 12px;
+            font-size: 12px;
+            color: #333333;
+            border-bottom: 1px solid #dfdfdf;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .notepad-menu {
+            background-color: #ffffff;
+            padding: 4px 12px;
+            font-size: 12px;
+            color: #000000;
+            border-bottom: 1px solid #f0f0f0;
+            display: flex;
+            gap: 15px;
+        }
+
+        .notepad-content {
+            padding: 15px;
+        }
+
+        .notepad-textarea {
+            width: 100%;
+            height: 80px;
+            border: none;
+            outline: none;
+            resize: none;
+            font-family: Consolas, Monaco, monospace;
+            font-size: 14px;
+            color: #000000;
+        }
+
+        /* ======================================================= */
+        /* --- CONTROL-M ESTILOS GENERALES Y ESTRUCTURAS --- */
+        /* ======================================================= */
+        .controlm-window {
+            margin: 0 20px 40px 20px;
+            border: 1px solid #005691;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+            background-color: #f3f3f3;
+        }
+
+        .controlm-header {
+            background-color: #0d6efd;
+            color: white;
+            padding: 6px 12px;
+            font-size: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            font-weight: 500;
+        }
+
+        .controlm-toolbar {
+            background-color: #f3f4f6;
+            border-bottom: 1px solid #cbd5e1;
+            padding: 6px 15px;
+            display: flex;
+            gap: 20px;
+            align-items: center;
+        }
+
+        .toolbar-group {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            font-size: 10px;
+            color: #475569;
+            cursor: pointer;
+            min-width: 45px;
+        }
+
+        .toolbar-icon-svg {
+            font-size: 20px;
+            margin-bottom: 2px;
+            color: #0284c7;
+        }
+
+        .controlm-nav-tabs {
+            background-color: #e2e8f0;
+            display: flex;
+            padding: 4px 10px 0 10px;
+            border-bottom: 1px solid #cbd5e1;
+            gap: 2px;
+        }
+
+        .ctm-tab {
+            padding: 4px 12px;
+            font-size: 11px;
+            background-color: #f1f5f9;
+            border: 1px solid #cbd5e1;
+            border-bottom: none;
+            color: #475569;
+            cursor: pointer;
+        }
+
+        .ctm-tab.active {
+            background-color: #0284c7;
+            color: white;
+            font-weight: bold;
+        }
+
+        .controlm-body {
+            display: flex;
+            height: 380px;
+            background-color: #ffffff;
+        }
+
+        .controlm-sidebar {
+            width: 75px;
+            background-color: #f8fafc;
+            border-right: 1px solid #cbd5e1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding-top: 12px;
+            gap: 16px;
+        }
+
+        .sidebar-btn {
+            width: 100%;
+            text-align: center;
+            font-size: 11px;
+            color: #475569;
+            cursor: pointer;
+            padding: 6px 0;
+        }
+
+        .sidebar-btn .icon-indicator {
+            width: 26px;
+            height: 26px;
+            background-color: #0284c7;
+            border-radius: 4px;
+            margin: 0 auto 4px auto;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-size: 14px;
+        }
+
+        .sidebar-btn.active {
+            background-color: #e2e8f0;
+            font-weight: bold;
+        }
+
+        .sidebar-btn.active .icon-indicator {
+            background-color: #ea580c;
+        }
+
+        /* --- VISTA: ARCHIVE SEARCH --- */
+        .controlm-archive-panel {
+            width: 40%;
+            border-right: 2px solid #cbd5e1;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .controlm-search-box {
+            background-color: #f1f5f9;
+            padding: 8px;
+            border-bottom: 1px solid #cbd5e1;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .controlm-search-box input {
+            flex-grow: 1;
+            padding: 4px;
+            font-size: 12px;
+            border: 1px solid #94a3b8;
+            font-weight: bold;
+        }
+
+        .ctm-grid-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 11px;
+        }
+
+        .ctm-grid-table th {
+            background-color: #e2e8f0;
+            color: #334155;
+            font-weight: bold;
+            padding: 6px 4px;
+            border: 1px solid #cbd5e1;
+        }
+
+        .ctm-filter-row {
+            background-color: #f8fafc;
+        }
+
+        .ctm-filter-input {
+            width: 100%;
+            padding: 2px;
+            border: 1px solid #cbd5e1;
+            font-size: 10px;
+        }
+
+        .ctm-grid-table td {
+            padding: 6px 4px;
+            border: 1px solid #e2e8f0;
+            white-space: nowrap;
+        }
+
+        .ctm-row-selected {
+            background-color: #bae6fd !important;
+            font-weight: bold;
+        }
+
+        .controlm-data-panel {
+            width: 60%;
+            display: flex;
+            flex-direction: column;
+            background-color: #ffffff;
+        }
+
+        .data-tabs-header {
+            background-color: #f1f5f9;
+            padding: 4px 10px 0 10px;
+            display: flex;
+            gap: 4px;
+            border-bottom: 1px solid #cbd5e1;
+        }
+
+        .data-tab-item {
+            padding: 4px 12px;
+            font-size: 11px;
+            background-color: #e2e8f0;
+            border: 1px solid #cbd5e1;
+            border-bottom: none;
+        }
+
+        .data-tab-item.active {
+            background-color: #ea580c;
+            color: white;
+            font-weight: bold;
+        }
+
+        .data-content-log {
+            padding: 12px;
+            background-color: #ffffff;
+            font-family: 'Consolas', 'Courier New', monospace;
+            font-size: 11px;
+            overflow-y: auto;
+            flex-grow: 1;
+            white-space: pre;
+            line-height: 1.4;
+        }
+
+        /* --- VISTA: MONITORING MAPA --- */
+        .ctm-monitoring-tree {
+            width: 25%;
+            background-color: #f8fafc;
+            border-right: 1px solid #cbd5e1;
+            padding: 10px;
+            font-size: 11px;
+            overflow-y: auto;
+        }
+
+        .tree-item {
+            padding: 4px 6px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+
+        .tree-item.sub {
+            padding-left: 20px;
+        }
+
+        .tree-item.selected {
+            background-color: #bae6fd;
+            font-weight: bold;
+        }
+
+        .ctm-monitoring-canvas {
+            width: 50%;
+            background-color: #f1f5f9;
+            position: relative;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 25px;
+            overflow: auto;
+        }
+
+        .flow-node {
+            width: 170px;
+            background-color: #ffffff;
+            border: 2px solid #94a3b8;
+            border-radius: 5px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+            font-size: 11px;
+            overflow: hidden;
+        }
+
+        .flow-node.active-job {
+            border-color: #0284c7;
+            box-shadow: 0 0 8px rgba(2, 132, 199, 0.5);
+        }
+
+        .node-header {
+            background-color: #f1f5f9;
+            padding: 4px 8px;
+            font-weight: bold;
+            border-bottom: 1px solid #e2e8f0;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .node-body {
+            padding: 8px;
+            font-size: 11px;
+            line-height: 1.3;
+        }
+
+        .flow-connector {
+            width: 2px;
+            height: 25px;
+            background-color: #94a3b8;
+            position: relative;
+        }
+
+        .flow-connector::after {
+            content: '▼';
+            position: absolute;
+            bottom: -6px;
+            left: -5px;
+            font-size: 9px;
+            color: #94a3b8;
+        }
+
+        .ctm-monitoring-dashboard {
+            width: 25%;
+            background-color: #ffffff;
+            border-left: 1px solid #cbd5e1;
+            padding: 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        .pie-chart-mock {
+            width: 120px;
+            height: 120px;
+            border-radius: 50%;
+            background: conic-gradient(#15803d 0% 70%, #dc2626 70% 75%, #eab308 75% 82%, #94a3b8 82% 100%);
+            margin: 10px auto;
+            box-shadow: inset 0 0 5px rgba(0,0,0,0.2);
+        }
+
+        .legend-list {
+            list-style: none;
+            font-size: 11px;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .legend-color {
+            width: 10px;
+            height: 10px;
+            border-radius: 2px;
+        }
+
+        /* ======================================================= */
+        /* --- ESTILOS VISTA MONITORING LISTA --- */
+        /* ======================================================= */
+        .ctm-list-view-panel {
+            width: 75%;
+            display: flex;
+            flex-direction: column;
+            background-color: #ffffff;
+        }
+
+        .ctm-list-table-container {
+            flex-grow: 1;
+            overflow-y: auto;
+        }
+
+        .ctm-list-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 11px;
+        }
+
+        .ctm-list-table th {
+            background-color: #f1f5f9;
+            color: #334155;
+            font-weight: bold;
+            padding: 6px 8px;
+            border: 1px solid #cbd5e1;
+            text-align: left;
+        }
+
+        .ctm-list-table td {
+            padding: 6px 8px;
+            border: 1px solid #e2e8f0;
+            white-space: nowrap;
+        }
+
+        .ctm-status-executing {
+            color: #0284c7;
+            font-weight: bold;
+        }
+
+        .ctm-status-notok {
+            color: #dc2626;
+            font-weight: bold;
+            background-color: #ffeeef;
+        }
+
+        .ctm-row-red-selected {
+            background-color: #fee2e2 !important;
+            border: 1px solid #ef4444;
+        }
+
+        .ctm-row-blue-selected {
+            background-color: #bae6fd !important;
+            border: 1px solid #0284c7;
+        }
+
+        .ctm-bottom-details-bar {
+            background-color: #f8fafc;
+            border-top: 2px solid #cbd5e1;
+            padding: 8px 12px;
+            font-size: 11px;
+            display: flex;
+            gap: 20px;
+            color: #334155;
+        }
+
+        /* ======================================================= */
+        /* --- ESTILOS VISTA PANEL DETALLES DERECHO --- */
+        /* ======================================================= */
+        .ctm-details-side-panel {
+            width: 35%;
+            background-color: #ffffff;
+            border-left: 2px solid #cbd5e1;
+            display: flex;
+            flex-direction: column;
+            font-size: 11px;
+        }
+
+        .side-panel-header-title {
+            background-color: #cbd5e1;
+            padding: 6px 10px;
+            font-weight: bold;
+            color: #1e293b;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .side-panel-tabs {
+            background-color: #f1f5f9;
+            display: flex;
+            border-bottom: 1px solid #cbd5e1;
+            overflow-x: auto;
+        }
+
+        .side-tab {
+            padding: 6px 10px;
+            cursor: pointer;
+            border-right: 1px solid #cbd5e1;
+            background-color: #e2e8f0;
+            color: #475569;
+            white-space: nowrap;
+        }
+
+        .side-tab.active {
+            background-color: #ea580c;
+            color: white;
+            font-weight: bold;
+        }
+
+        .side-panel-content {
+            padding: 10px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            line-height: 1.4;
+        }
+
+        .info-block-section {
+            border-bottom: 1px dashed #cbd5e1;
+            padding-bottom: 6px;
+        }
+
+        .info-label {
+            color: #64748b;
+            font-weight: 500;
+            width: 100px;
+            display: inline-block;
+        }
+
+        .info-value {
+            color: #000000;
+            font-weight: bold;
+        }
+
+        .output-selector-bar {
+            background-color: #f1f5f9;
+            padding: 4px;
+            border-bottom: 1px solid #cbd5e1;
+            font-size: 10px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        /* ======================================================= */
+        /* --- ESTILOS VENTANA CITRIX / REMOTA --- */
+        /* ======================================================= */
+        .citrix-window {
+            margin: 0 20px 40px 20px;
+            border: 1px solid #94a3b8;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.15);
+            background-color: #ffffff;
+            max-width: 800px;
+            margin-left: auto;
+            margin-right: auto;
+            border-radius: 8px;
+            overflow: hidden;
+        }
+
+        .citrix-header {
+            background-color: #f8fafc;
+            border-bottom: 1px solid #e2e8f0;
+            padding: 8px 15px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .citrix-title {
+            font-weight: 600;
+            color: #334155;
+            font-size: 12px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .citrix-controls {
+            display: flex;
+            gap: 10px;
+            color: #64748b;
+            cursor: pointer;
+        }
+
+        .citrix-body {
+            padding: 40px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            background: linear-gradient(135deg, #ffffff 0%, #f0f9ff 100%);
+            min-height: 300px;
+        }
+
+        .spinner-container {
+            margin-bottom: 25px;
+            position: relative;
+        }
+
+        .spinner {
+            width: 50px;
+            height: 50px;
+            border: 4px solid #e2e8f0;
+            border-top: 4px solid var(--citrix-blue);
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .connection-info {
+            text-align: center;
+            width: 100%;
+            max-width: 400px;
+        }
+
+        .server-target {
+            font-size: 18px;
+            font-weight: bold;
+            color: #1e293b;
+            margin-bottom: 5px;
+        }
+
+        .status-label {
+            color: #64748b;
+            font-size: 12px;
+            margin-bottom: 20px;
+        }
+
+        .credentials-display {
+            background: #f1f5f9;
+            border: 1px solid #e2e8f0;
+            padding: 10px 20px;
+            border-radius: 6px;
+            margin-bottom: 25px;
+            display: flex;
+            justify-content: space-between;
+            width: 100%;
+            font-size: 12px;
+            color: #334155;
+        }
+
+        .cred-item span {
+            font-weight: bold;
+            color: #0f172a;
+        }
+
+        .error-modal {
+            background-color: var(--error-bg);
+            border: 1px solid #fca5a5;
+            border-radius: 6px;
+            padding: 15px 20px;
+            display: flex;
+            align-items: flex-start;
+            gap: 15px;
+            width: 100%;
+            box-shadow: 0 4px 6px -1px rgba(220, 38, 38, 0.1);
+        }
+
+        .error-icon-lg {
+            font-size: 24px;
+            color: var(--error-red);
+            margin-top: -2px;
+        }
+
+        .error-content h3 {
+            color: var(--error-red);
+            font-size: 16px;
+            margin-bottom: 4px;
+        }
+
+        .error-content p {
+            color: #7f1d1d;
+            font-size: 12px;
+            line-height: 1.5;
+        }
+
+        /* ======================================================= */
+        /* --- ESTILOS WIKI & CHATS (SECCION ANTERIOR) --- */
+        /* ======================================================= */
+        
+        .split-section {
+            display: flex;
+            gap: 20px;
+            margin: 0 20px 40px 20px;
+            height: 600px; 
+        }
+
+        .excel-window {
+            flex: 1.2;
+            border: 1px solid #d4d4d4;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+            background-color: #ffffff;
+            display: flex;
+            flex-direction: column;
+            border-radius: 4px;
+        }
+
+        .excel-header {
+            background-color: var(--excel-green);
+            color: white;
+            padding: 8px 12px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 12px;
+        }
+
+        .excel-toolbar {
+            background-color: #f3f3f3;
+            padding: 6px;
+            border-bottom: 1px solid #d4d4d4;
+            display: flex;
+            gap: 10px;
+            font-size: 11px;
+        }
+
+        .excel-content {
+            flex-grow: 1;
+            overflow-y: auto;
+        }
+
+        .excel-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 11px;
+        }
+
+        .excel-table th {
+            background-color: #f8f8f8;
+            border: 1px solid #d4d4d4;
+            padding: 4px 8px;
+            text-align: left;
+            font-weight: bold;
+            color: #333;
+            position: sticky;
+            top: 0;
+        }
+
+        .excel-table td {
+            border: 1px solid #e1e1e1;
+            padding: 4px 8px;
+        }
+
+        .excel-table tr:nth-child(even) {
+            background-color: #fcfcfc;
+        }
+
+        .chats-container {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        .teams-window {
+            flex: 1;
+            border: 1px solid #e1dfdd;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            background-color: #ffffff;
+            border-radius: 8px;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .teams-header {
+            background-color: var(--teams-purple);
+            color: white;
+            padding: 10px 15px;
+            font-size: 13px;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .teams-body {
+            flex-grow: 1;
+            background-color: #f3f2f1;
+            padding: 15px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        .message-row {
+            display: flex;
+            gap: 10px;
+            max-width: 90%;
+        }
+
+        .message-row.me {
+            align-self: flex-end;
+            flex-direction: row-reverse;
+        }
+
+        .avatar {
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            background-color: #6264a7;
+            color: white;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 11px;
+            flex-shrink: 0;
+            font-weight: bold;
+        }
+
+        .avatar.support { background-color: #0078d4; }
+        .avatar.jefe { background-color: #d13438; }
+        .avatar.me { background-color: #107c10; }
+
+        .message-bubble {
+            padding: 8px 12px;
+            border-radius: 8px;
+            font-size: 12px;
+            line-height: 1.4;
+            position: relative;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.1);
+        }
+
+        .message-row.them .message-bubble {
+            background-color: var(--chat-bg-them);
+            color: #252423;
+            border-top-left-radius: 0;
+        }
+
+        .message-row.me .message-bubble {
+            background-color: var(--chat-bg-me);
+            color: #252423;
+            border-top-right-radius: 0;
+        }
+
+        .timestamp {
+            font-size: 10px;
+            color: #605e5c;
+            margin-top: 4px;
+            text-align: right;
+        }
+
+        /* ======================================================= */
+        /* --- ESTILOS NUEVA SECCIÓN: WIKI EDIT & SNOW FORM --- */
+        /* ======================================================= */
+
+        .split-section-final {
+            display: flex;
+            gap: 20px;
+            margin: 0 20px 40px 20px;
+            height: 550px;
+        }
+
+        /* Ventana de Edición Wiki */
+        .wiki-edit-window {
+            flex: 1;
+            border: 1px solid #d4d4d4;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+            background-color: #ffffff;
+            display: flex;
+            flex-direction: column;
+            border-radius: 4px;
+        }
+
+        .wiki-header {
+            background-color: var(--excel-green); /* Reusando verde excel */
+            color: white;
+            padding: 8px 12px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 12px;
+            font-weight: bold;
+        }
+
+        .wiki-body {
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        .form-group {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+
+        .form-label {
+            font-size: 12px;
+            font-weight: bold;
+            color: #333;
+        }
+
+        .form-input {
+            padding: 8px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            font-size: 13px;
+        }
+
+        .form-textarea {
+            padding: 8px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            font-size: 13px;
+            resize: none;
+            height: 150px;
+            font-family: inherit;
+        }
+
+        .wiki-actions {
+            margin-top: auto;
+            display: flex;
+            justify-content: flex-end;
+            gap: 10px;
+        }
+
+        .btn-wiki {
+            background-color: var(--excel-green);
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 12px;
+        }
+
+        /* Ventana Formulario ServiceNow (Derivación) */
+        .snow-form-window {
+            flex: 1.2;
+            border: 1px solid #d1d5db;
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+            background-color: #ffffff;
+            border-radius: 6px;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .snow-header {
+            background-color: var(--primary-blue);
+            color: white;
+            padding: 12px 16px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 14px;
+            font-weight: bold;
+        }
+
+        .snow-body {
+            padding: 20px;
+            overflow-y: auto;
+            background-color: #f8fafc;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        .snow-fieldset {
+            border: 1px solid #e2e8f0;
+            padding: 15px;
+            border-radius: 6px;
+            background-color: #fff;
+        }
+
+        .snow-fieldset h4 {
+            color: var(--primary-blue);
+            font-size: 13px;
+            margin-bottom: 15px;
+            border-bottom: 2px solid #e2e8f0;
+            padding-bottom: 5px;
+        }
+
+        .snow-form-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+        }
+
+        .snow-form-group {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+
+        .snow-label {
+            font-size: 12px;
+            color: #475569;
+            font-weight: 500;
+        }
+
+        .snow-input {
+            padding: 6px;
+            border: 1px solid #cbd5e1;
+            border-radius: 3px;
+            font-size: 13px;
+            background-color: #fff;
+        }
+        
+        .snow-input[readonly] {
+            background-color: #f1f5f9;
+            color: #64748b;
+        }
+
+        .snow-textarea {
+            padding: 8px;
+            border: 1px solid #cbd5e1;
+            border-radius: 3px;
+            font-size: 13px;
+            min-height: 80px;
+            resize: vertical;
+        }
+
+        .snow-footer {
+            background-color: #f1f5f9;
+            padding: 10px 20px;
+            border-top: 1px solid #e2e8f0;
+            display: flex;
+            justify-content: flex-end;
+            gap: 10px;
+        }
+
+        .btn-snow-primary {
+            background-color: var(--primary-blue);
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 3px;
+            font-size: 12px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+
+        .btn-snow-secondary {
+            background-color: #fff;
+            border: 1px solid #cbd5e1;
+            color: #475569;
+            padding: 8px 16px;
+            border-radius: 3px;
+            font-size: 12px;
+            cursor: pointer;
+        }
+		        /* --- ESTILOS PUTTY DENTRO DE CONTROL-M --- */
+        .putty-terminal-content {
+            padding: 15px;
+            background-color: #0c0c0c;
+            min-height: 280px;
+            font-family: 'Courier New', Consolas, monospace;
+            font-size: 13px;
+            line-height: 1.6;
+            color: #e2e8f0;
+        }
+        .term-line { margin: 0; padding: 0; }
+        .t-prompt { color: #00ff41; font-weight: bold; }
+        .t-cmd { color: #00ff41; }
+        .t-out { color: #e2e8f0; }
+        .t-err { color: #ff6b6b; }
+/*		
+		        /* --- ESTILOS BURBUJA ESCENARIO HIPOTÉTICO --- */
+        .burbuja-texto.burbuja-putty-scenario {
+            background-color: #0f172a; /* Fondo negro oscuro */
+            color: #3b82f6; /* Letras azules */
+            border: 1px solid #1e40af;
+            box-shadow: 0 4px 6px -1px rgba(15, 23, 42, 0.5);
+        }
+
+    </style>
+</head>
+<body>
+
+    <header class="navbar">
+        <div class="nav-left-section">
+            <div class="logo-container">
+                <div class="custom-logo"></div>
+                <span>Emulación de ServiceNow</span>
+            </div>
+            <nav class="nav-links">
+                <span>Todos</span>
+                <span>Favoritos</span>
+                <span>Historial</span>
+            </nav>
+        </div>
+        <div class="nav-right-text">
+            Emulando una Mesa de Asignación real (Mesa de Ayuda)
+        </div>
+    </header>
+
+    <div class="filter-bar">
+        <span style="font-weight: bold; color: #0f4c81;">Incidentes</span>
+        <select style="padding: 5px; border-radius: 4px; border: 1px solid var(--border-color); font-weight: bold;">
+            <option>Abierto</option>
+        </select>
+        <input type="text" class="search-input-top" value="Podesta-Paternal">
+        <span style="border: 2px solid #ef4444; padding: 2px 8px; border-radius:4px; color:#ef4444; font-weight: bold; background-color: #fff;">20</span>
+        <div class="assignment-info">
+            Asignaciones Abiertas - Grijalvo Marco. Leg: N143728
+        </div>
+    </div>
+
+    <div class="breadcrumb-section">
+        <strong>En este sector se visualizan todos los grupos de asignación:</strong>
+        <div class="group-list-container">
+            <div class="group-item">Mesa Core Banking</div>
+            <div class="group-item">Soporte Microinformática</div>
+            <div class="group-item">Redes WAN Operaciones</div>
+            <div class="group-item">Infraestructura Linux</div>
+            <div class="group-item">Seguridad Firewalls</div>
+            <div class="group-item">Monitoreo Canales</div>
+            <div class="group-item">Base de Datos Oracle</div>
+            <div class="group-item">Célula CRM Ventas</div>
+            <div class="group-item">Soporte POS Terminales</div>
+            <div class="group-item">Middleware MQ WebSphere</div>
+            <div class="group-item">Seguridad Identidades</div>
+            <div class="group-item">Mesa Swift / Comercio</div>
+            <div class="group-item">Cloud DevOps Team</div>
+            <div class="group-item">Soporte Hardware ATM</div>
+            <div class="group-item">Backup & Recovery</div>
+            <div class="group-item">Célula Homebanking</div>
+            <div class="group-item">Soporte Telefonía IP</div>
+            <div class="group-item">QA Entornos Críticos</div>
+            <div class="group-item">Base de Datos SQL</div>
+            <div class="group-item">Mesa de Ayuda Nivel 1</div>
+            <div class="group-item">Soporte SAP ERP</div>
+            <div class="group-item">Célula Billetera Digital</div>
+            <div class="group-item">Infraestructura Storage</div>
+            <div class="group-item">Monitoreo Batch Nocturno</div>
+            <div class="group-item">Seguridad SOC Alertas</div>
+            <div class="group-item">Soporte Aplicativos RRHH</div>
+            <div class="group-item">Redes LAN Sucursales</div>
+            <div class="group-item">Arquitectura TI</div>
+            <div class="group-item">Integración API Gateway</div>
+            <div class="group-item">Mesa Contingencia IT</div>
+        </div>
+    </div>
+
+    <div class="table-container">
+        <table>
+            <thead>
+                <tr>
+                    <th><input type="checkbox"></th>
+                    <th>Número</th>
+                    <th>Abierto</th>
+                    <th>Breve descripción</th>
+                    <th>Solicitante</th>
+                    <th>Usuario final</th>
+                    <th>Grupo de asignación</th>
+                    <th>Unidad de Negocio</th>
+                    <th>Centro de costos</th>
+                </tr>
+                <tr class="search-row">
+                    <td></td>
+                    <td><input type="text" class="col-search" placeholder="Búsqueda"></td>
+                    <td><input type="text" class="col-search" placeholder="Búsqueda"></td>
+                    <td><input type="text" class="col-search" placeholder="Búsqueda"></td>
+                    <td><input type="text" class="col-search" placeholder="Búsqueda"></td>
+                    <td><input type="text" class="col-search" placeholder="Búsqueda"></td>
+                    <td><div class="fixed-search">=MESA-Digital</div></td>
+                    <td><input type="text" class="col-search" placeholder="Búsqueda"></td>
+                    <td><input type="text" class="col-search" placeholder="Búsqueda"></td>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td><input type="checkbox"></td>
+                    <td style="font-weight: bold; color: #0f4c81;">INC1000555</td>
+                    <td>15/04/2026 07:49:37</td>
+                    <td>CANCELACION DE PROCESO: <br><strong>DPPRM_A42K</strong></td>
+                    <td>Integracion Control M-Operaciones</td>
+                    <td>Integracion Control M-Operaciones</td>
+                    <td>Mesa-Digital</td>
+                    <td>TECNOLOGIA</td>
+                    <td>(vacio)</td>
+                </tr>
+                <tr class="bg-gris-respetado">
+                    <td><input type="checkbox"></td>
+                    <td style="font-weight: bold; color: #0f4c81;">INC1000554</td>
+                    <td>15/04/2026 07:18:00</td>
+                    <td>CANCELACION DE PROCESO: <br><strong>DPPRM_N021A</strong></td>
+                    <td>Integracion Control M-Operaciones</td>
+                    <td>Integracion Control M-Operaciones</td>
+                    <td>Mesa-Digital</td>
+                    <td>TECNOLOGIA</td>
+                    <td>(vacio)</td>
+                </tr>
+                <tr>
+                    <td><input type="checkbox"></td>
+                    <td style="font-weight: bold; color: #0f4c81;">INC1000443</td>
+                    <td>14/04/2026 08:37:02</td>
+                    <td>CANCELACION DE PROCESO: <br><strong>DPPRM_H01A</strong></td>
+                    <td>Integracion Control M-Operaciones</td>
+                    <td>Integracion Control M-Operaciones</td>
+                    <td>Mesa-Digital</td>
+                    <td>TECNOLOGIA</td>
+                    <td>(vacio)</td>
+                </tr>
+                <tr class="bg-gris-respetado">
+                    <td><input type="checkbox"></td>
+                    <td style="font-weight: bold; color: #0f4c81;">INC1000442</td>
+                    <td>14/04/2026 07:17:40</td>
+                    <td>CANCELACION DE PROCESO: <br><strong>DPPRM_N026A</strong></td>
+                    <td>Integracion Control M-Operaciones</td>
+                    <td>Integracion Control M-Operaciones</td>
+                    <td>Mesa-Digital</td>
+                    <td>TECNOLOGIA</td>
+                    <td>(vacio)</td>
+                </tr>
+                <tr>
+                    <td><input type="checkbox"></td>
+                    <td style="font-weight: bold; color: #0f4c81;">INC1000441</td>
+                    <td>14/04/2026 04:15:37</td>
+                    <td>CANCELACION DE PROCESO: <br><strong>DPPRM_H004A</strong></td>
+                    <td>Integracion Control M-Operaciones</td>
+                    <td>Integracion Control M-Operaciones</td>
+                    <td>Mesa-Digital</td>
+                    <td>TECNOLOGIA</td>
+                    <td>(vacio)</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <div class="burbuja-contenedor">
+        <div class="burbuja-texto">
+            💡 Elijamos el incidente a resolver y copiémoslo en un bloc de notas para no perderlo.
+        </div>
+    </div>
+
+    <div class="notepad-container">
+        <div class="notepad-header">
+            <span>*Sin título: Bloc de notas</span>
+            <div style="display: flex; gap: 8px; font-weight: bold;">
+                <span>0</span> <span>▢</span> <span>X</span>
+            </div>
+        </div>
+        <div class="notepad-menu">
+            <span>Archivo</span> <span>Edición</span> <span>Formato</span> <span>Ver</span> <span>Ayuda</span>
+        </div>
+        <div class="notepad-content">
+            <textarea class="notepad-textarea" spellcheck="false">Incidente copiado: INC1000555
+Estado: Abierto
+Detalle: CANCELACION DE PROCESO - DPPRM_A42K
+Grupo: Mesa-Digital</textarea>
+        </div>
+    </div>
+
+    <div class="burbuja-contenedor">
+        <div class="burbuja-texto">
+            💡 Nos dirigimos a Control-M para buscar el incidente.
+        </div>
+    </div>
+
+    <div class="controlm-window">
+        <div class="controlm-header">
+            <span>Default Environments - Control-M</span>
+            <div style="display: flex; gap: 10px;"><span>🗕</span> <span>🗖</span> <span>🗙</span></div>
+        </div>
+        <div class="controlm-toolbar">
+            <div class="toolbar-group"><span class="toolbar-icon-svg">➕</span><span>New</span></div>
+            <div class="toolbar-group"><span class="toolbar-icon-svg">🗐</span><span>Duplicate</span></div>
+            <div class="toolbar-group"><span class="toolbar-icon-svg">💾</span><span>Save</span></div>
+            <div class="toolbar-group"><span class="toolbar-icon-svg">📤</span><span>Export</span></div>
+            <div class="toolbar-group"><span class="toolbar-icon-svg">📊</span><span>Compare</span></div>
+            <div style="border-left: 1px solid #cbd5e1; height: 30px; margin: 0 10px;"></div>
+            <div style="font-size: 11px; color:#64748b; font-weight: bold;">Archive Search</div>
+        </div>
+        <div class="controlm-nav-tabs">
+            <div class="ctm-tab">History - Home x</div>
+            <div class="ctm-tab active">Archive Search 1 x</div>
+            <div class="ctm-tab">+</div>
+        </div>
+        <div class="controlm-body">
+            <div class="controlm-sidebar">
+                <div class="sidebar-btn"><div class="icon-indicator">📋</div>Planning</div>
+                <div class="sidebar-btn"><div class="icon-indicator">🖥️</div>Monitoring</div>
+                <div class="sidebar-btn active"><div class="icon-indicator">⏳</div>History</div>
+                <div class="sidebar-btn"><div class="icon-indicator">🛠️</div>Tools</div>
+            </div>
+            <div class="controlm-archive-panel">
+                <div class="controlm-search-box">
+                    <label>Server</label>
+                    <input type="text" value="DPPRM_A42K" readonly>
+                </div>
+                <div style="overflow-x: auto; overflow-y: auto; flex-grow: 1;">
+                    <table class="ctm-grid-table">
+                        <thead>
+                            <tr>
+                                <th>Type</th>
+                                <th>Name</th>
+                                <th>A...</th>
+                                <th>O...</th>
+                                <th>Folder</th>
+                                <th>Start Time</th>
+                            </tr>
+                            <tr class="ctm-filter-row">
+                                <td></td>
+                                <td><input type="text" class="ctm-filter-input" value="DPPRM_A42K"></td>
+                                <td><input type="text" class="ctm-filter-input"></td>
+                                <td><input type="text" class="ctm-filter-input"></td>
+                                <td><input type="text" class="ctm-filter-input"></td>
+                                <td><input type="text" class="ctm-filter-input"></td>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr class="ctm-row-selected"><td>📄</td><td>DPPRM_A42K</td><td>D...</td><td>0...</td><td>DPPRM</td><td>14/04/2026 07:49:37</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="controlm-data-panel">
+                <div class="data-tabs-header">
+                    <div class="data-tab-item">General</div>
+                    <div class="data-tab-item">Log</div>
+                    <div class="data-tab-item active">Output</div>
+                </div>
+                <div class="data-content-log">
+[21:05:59] [ERROR] | CONNECTION TIMEOUT: Unable to reach database 'db_internacional_replica'
+[21:06:09] [CRITICAL]| STEP FAILURE - Process DPPRM_A42K terminated abruptly.
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="burbuja-contenedor">
+        <div class="burbuja-texto">
+            💡 Vamos a Listar para Monitorear cada Proceso.
+        </div>
+    </div>
+
+    <div class="controlm-window">
+        <div class="controlm-header">
+            <span>Default Environment - Control-M</span>
+            <div style="display: flex; gap: 10px;"><span>🗕</span> <span>🗖</span> <span>🗙</span></div>
+        </div>
+        <div class="controlm-toolbar">
+            <div class="toolbar-group"><span class="toolbar-icon-svg">⛶</span><span>Expand All</span></div>
+            <div class="toolbar-group"><span class="toolbar-icon-svg">🔄</span><span>Rearrange</span></div>
+            <div class="toolbar-group"><span class="toolbar-icon-svg">🌿</span><span>Hierarchy</span></div>
+            <div style="border-left: 1px solid #cbd5e1; height: 30px; margin: 0 5px;"></div>
+            <div class="toolbar-group"><span class="toolbar-icon-svg">🗺️</span><span>Map</span></div>
+            <div class="toolbar-group" style="font-weight: bold; background-color: #e2e8f0; padding: 4px 8px; border-radius:3px;"><span class="toolbar-icon-svg" style="color: #ea580c;">☰</span><span style="color: #ea580c;">List</span></div>
+        </div>
+        <div class="controlm-nav-tabs">
+            <div class="ctm-tab active">All Jobs x</div>
+            <div class="ctm-tab">+</div>
+        </div>
+        <div class="controlm-body">
+            <div class="controlm-sidebar">
+                <div class="sidebar-btn"><div class="icon-indicator">📋</div>Planning</div>
+                <div class="sidebar-btn active"><div class="icon-indicator" style="background-color: #ea580c;">🖥️</div>Monitoring</div>
+                <div class="sidebar-btn"><div class="icon-indicator">⏳</div>History</div>
+                <div class="sidebar-btn"><div class="icon-indicator">🛠️</div>Tools</div>
+            </div>
+            <div class="ctm-monitoring-tree">
+                <div style="font-weight: bold; margin-bottom: 8px; color: #334155;">Viewpoint</div>
+                <div class="tree-item">📁 bmt1</div>
+                <div class="tree-item sub selected">📁 RMPROD</div>
+            </div>
+            <div class="ctm-monitoring-canvas">
+                <div class="flow-node">
+                    <div class="node-header"><span>📁 Folder</span> <span style="color:#15803d;">OK</span></div>
+                    <div class="node-body">
+                        <strong>Name:</strong> bmt1<br>
+                        <strong>Application:</strong> Core
+                    </div>
+                </div>
+                <div class="flow-connector"></div>
+                <div class="flow-node active-job">
+                    <div class="node-header" style="background-color: #fef08a;"><span>⚙️ Job</span> <span style="color:#0284c7; font-weight: bold;">Executing</span></div>
+                    <div class="node-body">
+                        <strong>Job Name:</strong> DPPRM_A42K<br>
+                        <strong>Folder:</strong> RMPROD<br>
+                        <strong>Status:</strong> Running Thread
+                    </div>
+                </div>
+            </div>
+            <div class="ctm-monitoring-dashboard">
+                <div style="font-weight: bold; font-size: 11px; color:#475569; border-bottom: 1px solid #cbd5e1; padding-bottom: 4px;">RMPROD Summary</div>
+                <div class="pie-chart-mock"></div>
+                <ul class="legend-list">
+                    <li class="legend-item"><div class="legend-color" style="background-color: #15803d;"></div> Ended OK: 22,519</li>
+                    <li class="legend-item"><div class="legend-color" style="background-color: #dc2626;"></div> Ended Not OK: 344</li>
+                    <li class="legend-item"><div class="legend-color" style="background-color: #eab308;"></div> Executing: 92</li>
+                    <li class="legend-item"><div class="legend-color" style="background-color: #94a3b8;"></div> Waiting: 14,957</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+    
+    <div class="burbuja-contenedor">
+        <div class="burbuja-texto">
+            💡 Aquí podemos apreciar dos instancias de este job y ver una cancelación "Not-ok", que es la que está en rojo. Al seleccionarla, apreciaremos que inició el día 14 y terminó el 15.
+        </div>
+    </div>
+
+    <div class="controlm-window">
+        <div class="controlm-header">
+            <span>Default Environment - Control-M</span>
+            <div style="display: flex; gap: 10px;"><span>🗕</span> <span>🗖</span> <span>🗙</span></div>
+        </div>
+        
+        <div class="controlm-toolbar">
+            <div class="toolbar-group"><span class="toolbar-icon-svg">⛶</span><span>Expand All</span></div>
+            <div class="toolbar-group"><span class="toolbar-icon-svg">🔄</span><span>Rearrange</span></div>
+            <div class="toolbar-group"><span class="toolbar-icon-svg">🌿</span><span>Hierarchy</span></div>
+            <div style="border-left: 1px solid #cbd5e1; height: 30px; margin: 0 5px;"></div>
+            <div class="toolbar-group"><span class="toolbar-icon-svg">🗺️</span><span>Map</span></div>
+            <div class="toolbar-group" style="font-weight: bold; background-color: #e2e8f0; padding: 4px 8px; border-radius:3px;"><span class="toolbar-icon-svg" style="color: #ea580c;">☰</span><span style="color: #ea580c;">List</span></div>
+        </div>
+
+        <div class="controlm-nav-tabs">
+            <div class="ctm-tab active">All Jobs x</div>
+            <div class="ctm-tab">+</div>
+        </div>
+
+        <div class="controlm-body">
+            <div class="controlm-sidebar">
+                <div class="sidebar-btn"><div class="icon-indicator">📋</div>Planning</div>
+                <div class="sidebar-btn active"><div class="icon-indicator" style="background-color: #ea580c;">🖥️</div>Monitoring</div>
+                <div class="sidebar-btn"><div class="icon-indicator">⏳</div>History</div>
+                <div class="sidebar-btn"><div class="icon-indicator">🛠️</div>Tools</div>
+            </div>
+
+            <div class="ctm-monitoring-tree">
+                <div style="font-weight: bold; margin-bottom: 8px; color: #334155;">Viewpoint</div>
+                <div class="tree-item">📋 DPPRM_E73U</div>
+                <div class="tree-item">📋 DPPRM_E74M</div>
+                <div class="tree-item">📋 DPPRM_ENG1</div>
+                <div class="tree-item">📋 DPPRM_ENG2</div>
+                <div class="tree-item">📋 DPPRM_ENG3</div>
+                <div class="tree-item">📋 DPPRM_FPYT</div>
+                <div class="tree-item">📋 DPPRM_FPYU</div>
+                <div class="tree-item">📋 DPPRM_PTDM</div>
+                <div class="tree-item selected" style="color:#b91c1c;">🛑 DPPRM_A42K</div>
+            </div>
+
+            <div class="ctm-list-view-panel" style="width: 40%;">
+                <div class="ctm-list-table-container">
+                    <table class="ctm-list-table">
+                        <thead>
+                            <tr>
+                                <th>Type</th>
+                                <th>Name</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td>⚙️</td>
+                                <td>DPPRM_A42K</td>
+                                <td class="ctm-status-executing">Executing</td>
+                            </tr>
+                            <tr class="ctm-row-red-selected">
+                                <td>⚙️</td>
+                                <td>DPPRM_A42K</td>
+                                <td class="ctm-status-notok">Ended Not OK</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="ctm-details-side-panel">
+                <div class="side-panel-header-title">
+                    <span>🗔 DPPRM_A42K</span>
+                    <span>🗙</span>
+                </div>
+                <div class="side-panel-tabs">
+                    <div class="side-tab active">Synopsis</div>
+                    <div class="side-tab">Waiting Info</div>
+                    <div class="side-tab">Script</div>
+                    <div class="side-tab">Log</div>
+                    <div class="side-tab">Output</div>
+                </div>
+                <div class="side-panel-content">
+                    <div class="info-block-section">
+                        <p><span class="info-label">Host:</span> <span class="info-value">srv-dpprm-01</span></p>
+                        <p><span class="info-label">Control-M Server:</span> <span class="info-value">RMPROD</span></p>
+                    </div>
+                    <div class="info-block-section">
+                        <p style="font-weight: bold; color: #475569; margin-bottom: 4px;">Run Information</p>
+                        <p><span class="info-label">Order ID:</span> <span class="info-value">05f7a</span></p>
+                        <p><span class="info-label">Status:</span> <span class="info-value" style="color:#dc2626;">Ended Not OK</span></p>
+                        <p><span class="info-label">Start Time:</span> <span class="info-value">14/04/2026 21:05:50</span></p>
+                        <p><span class="info-label">End Time:</span> <span class="info-value">15/04/2026 07:49:37</span></p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="burbuja-contenedor">
+        <div class="burbuja-texto">
+            💡 Vamos a ver la instancia, que se está ejecutando en este momento.
+        </div>
+    </div>
+
+    <div class="controlm-window">
+        <div class="controlm-header">
+            <span>Default Environment - Control-M</span>
+            <div style="display: flex; gap: 10px;"><span>🗕</span> <span>🗖</span> <span>🗙</span></div>
+        </div>
+        
+        <div class="controlm-toolbar">
+            <div class="toolbar-group"><span class="toolbar-icon-svg">⛶</span><span>Expand All</span></div>
+            <div class="toolbar-group"><span class="toolbar-icon-svg">🔄</span><span>Rearrange</span></div>
+            <div class="toolbar-group"><span class="toolbar-icon-svg">🌿</span><span>Hierarchy</span></div>
+            <div style="border-left: 1px solid #cbd5e1; height: 30px; margin: 0 5px;"></div>
+            <div class="toolbar-group"><span class="toolbar-icon-svg">🗺️</span><span>Map</span></div>
+            <div class="toolbar-group" style="font-weight: bold; background-color: #e2e8f0; padding: 4px 8px; border-radius:3px;"><span class="toolbar-icon-svg" style="color: #ea580c;">☰</span><span style="color: #ea580c;">List</span></div>
+        </div>
+
+        <div class="controlm-nav-tabs">
+            <div class="ctm-tab active">All Jobs x</div>
+            <div class="ctm-tab">+</div>
+        </div>
+
+        <div class="controlm-body">
+            <div class="controlm-sidebar">
+                <div class="sidebar-btn"><div class="icon-indicator">📋</div>Planning</div>
+                <div class="sidebar-btn active"><div class="icon-indicator" style="background-color: #ea580c;">🖥️</div>Monitoring</div>
+                <div class="sidebar-btn"><div class="icon-indicator">⏳</div>History</div>
+                <div class="sidebar-btn"><div class="icon-indicator">🛠️</div>Tools</div>
+            </div>
+
+            <div class="ctm-monitoring-tree">
+                <div style="font-weight: bold; margin-bottom: 8px; color: #334155;">Viewpoint</div>
+                <div class="tree-item">📋 DPPRM_E73U</div>
+                <div class="tree-item">📋 DPPRM_E74M</div>
+                <div class="tree-item">📋 DPPRM_ENG1</div>
+                <div class="tree-item">📋 DPPRM_ENG2</div>
+                <div class="tree-item">📋 DPPRM_ENG3</div>
+                <div class="tree-item">📋 DPPRM_FPYT</div>
+                <div class="tree-item">📋 DPPRM_FPYU</div>
+                <div class="tree-item">📋 DPPRM_PTDM</div>
+                <div class="tree-item selected" style="color:#0284c7;">⌛ DPPRM_A42K</div>
+            </div>
+
+            <div class="ctm-list-view-panel" style="width: 40%;">
+                <div class="ctm-list-table-container">
+                    <table class="ctm-list-table">
+                        <thead>
+                            <tr>
+                                <th>Type</th>
+                                <th>Name</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr class="ctm-row-blue-selected">
+                                <td>⚙️</td>
+                                <td>DPPRM_A42K</td>
+                                <td class="ctm-status-executing">Executing</td>
+                            </tr>
+                            <tr>
+                                <td>⚙️</td>
+                                <td>DPPRM_A42K</td>
+                                <td class="ctm-status-notok">Ended Not OK</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="ctm-details-side-panel">
+                <div class="side-panel-header-title">
+                    <span>🗔 DPPRM_A42K</span>
+                    <span>🗙</span>
+                </div>
+                <div class="side-panel-tabs">
+                    <div class="side-tab active">Synopsis</div>
+                    <div class="side-tab">Waiting Info</div>
+                    <div class="side-tab">Script</div>
+                    <div class="side-tab">Log</div>
+                    <div class="side-tab">Belongs To</div>
+                    <div class="side-tab">Output</div>
+                </div>
+                <div class="side-panel-content">
+                    <div class="info-block-section">
+                        <p><span class="info-label">Host:</span> <span class="info-value">srv-dpprm-01</span></p>
+                        <p><span class="info-label">Control-M Server:</span> <span class="info-value">RMPROD</span></p>
+                    </div>
+                    <div class="info-block-section">
+                        <p style="font-weight: bold; color: #475569; margin-bottom: 4px;">Who</p>
+                        <p><span class="info-label">Run As:</span> <span class="info-value">root</span></p>
+                    </div>
+                    <div class="info-block-section">
+                        <p style="font-weight: bold; color: #475569; margin-bottom: 4px;">Run Information</p>
+                        <p><span class="info-label">Order ID:</span> <span class="info-value">0ayid</span></p>
+                        <p><span class="info-label">Status:</span> <span class="info-value" style="color:#0284c7;">Executing</span></p>
+                        <p><span class="info-label">Order Date:</span> <span class="info-value">14/04/2026</span></p>
+                        <p><span class="info-label">Start Time:</span> <span class="info-value">15/04/2026 07:48:24</span></p>
+                        <p><span class="info-label">Run Time:</span> <span class="info-value">00:00:01</span></p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="burbuja-contenedor">
+        <div class="burbuja-texto burbuja-alerta">
+            💡 Al estar en ejecución y no poder manipularlo, debemos aguardar a que cancele, si es que lo hace.
+        </div>
+    </div>
+
+    <div class="burbuja-contenedor">
+        <div class="burbuja-texto">
+            💡 Pero también podemos buscar si está corriendo o si se colgó y volverá a fallar para informarlo; sin embargo, observamos que a las 12:56 estuvo funcionando bien. Por consiguiente, está ejecutándose y tenemos que esperar a que termine el proceso, independientemente de si cancela o no.
+        </div>
+    </div>
+
+    <div class="controlm-window">
+        <div class="controlm-header">
+            <span>Default Environment - Control-M</span>
+            <div style="display: flex; gap: 10px;"><span>🗕</span> <span>🗖</span> <span>🗙</span></div>
+        </div>
+        
+        <div class="controlm-toolbar">
+            <div class="toolbar-group"><span class="toolbar-icon-svg">⛶</span><span>Expand All</span></div>
+            <div class="toolbar-group"><span class="toolbar-icon-svg">🔄</span><span>Rearrange</span></div>
+            <div class="toolbar-group"><span class="toolbar-icon-svg">🌿</span><span>Hierarchy</span></div>
+            <div style="border-left: 1px solid #cbd5e1; height: 30px; margin: 0 5px;"></div>
+            <div class="toolbar-group"><span class="toolbar-icon-svg">🗺️</span><span>Map</span></div>
+            <div class="toolbar-group" style="font-weight: bold; background-color: #e2e8f0; padding: 4px 8px; border-radius:3px;"><span class="toolbar-icon-svg" style="color: #ea580c;">☰</span><span style="color: #ea580c;">List</span></div>
+        </div>
+
+        <div class="controlm-nav-tabs">
+            <div class="ctm-tab active">All Jobs x</div>
+            <div class="ctm-tab">+</div>
+        </div>
+
+        <div class="controlm-body">
+            <div class="controlm-sidebar">
+                <div class="sidebar-btn"><div class="icon-indicator">📋</div>Planning</div>
+                <div class="sidebar-btn active"><div class="icon-indicator" style="background-color: #ea580c;">🖥️</div>Monitoring</div>
+                <div class="sidebar-btn"><div class="icon-indicator">⏳</div>History</div>
+                <div class="sidebar-btn"><div class="icon-indicator">🛠️</div>Tools</div>
+            </div>
+
+            <div class="ctm-monitoring-tree">
+                <div style="font-weight: bold; margin-bottom: 8px; color: #334155;">Viewpoint</div>
+                <div class="tree-item">📋 DPPRM_E73U</div>
+                <div class="tree-item">📋 DPPRM_E74M</div>
+                <div class="tree-item">📋 DPPRM_ENG1</div>
+                <div class="tree-item">📋 DPPRM_ENG2</div>
+                <div class="tree-item">📋 DPPRM_ENG3</div>
+                <div class="tree-item">📋 DPPRM_FPYT</div>
+                <div class="tree-item">📋 DPPRM_FPYU</div>
+                <div class="tree-item">📋 DPPRM_PTDM</div>
+                <div class="tree-item selected" style="color:#0284c7;">⌛ DPPRM_A42K</div>
+            </div>
+
+            <div class="ctm-list-view-panel" style="width: 35%;">
+                <div class="ctm-list-table-container">
+                    <table class="ctm-list-table">
+                        <thead>
+                            <tr>
+                                <th>Type</th>
+                                <th>Name</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr class="ctm-row-blue-selected">
+                                <td>⚙️</td>
+                                <td>DPPRM_A42K</td>
+                                <td class="ctm-status-executing">Executing</td>
+                            </tr>
+                            <tr>
+                                <td>⚙️</td>
+                                <td>DPPRM_A42K</td>
+                                <td class="ctm-status-notok">Ended Not OK</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="ctm-details-side-panel" style="width: 40%;">
+                <div class="side-panel-header-title">
+                    <span>🗔 DPPRM_A42K</span>
+                    <span>🗙</span>
+                </div>
+                <div class="side-panel-tabs">
+                    <div class="side-tab">Synopsis</div>
+                    <div class="side-tab">Waiting Info</div>
+                    <div class="side-tab">Script</div>
+                    <div class="side-tab">Log</div>
+                    <div class="side-tab">Belongs To</div>
+                    <div class="side-tab active">Output</div>
+                    <div class="side-tab">Statistics</div>
+                </div>
+                <div class="output-selector-bar">
+                    <span>00001 2026/04/15 12:56:00 - &lt;No Data&gt; Size: Unknown status: 0</span>
+                    <button style="padding: 1px 4px; font-size: 10px;">Show Latest</button>
+                </div>
+                <div class="data-content-log">
+++ awk -v archivo=777888999--123456-2026041599999.mp3 '$1 == archivo {print $2, $3, fecha}' /data/DPPRM/procesamiento_audio/inputs/
+++ mv /data/DPPRM/procesamiento_audio/inputs/en-20260415/777888999--123456-2026041599999.mp3 /data/DPPRM/procesamiento_audio/proc/
+++ login_kerberos
+++ klist
++++ grep 'Default principal'
+++ awk '{print substr($3,1)}'
+++ login_actual=dpprm@BancaInternacional.COM
+++ [[ ! dpprm@BancaInternacional.COM =~ dpprm ]]
+++ hdfs dfs -put -f /data/DPPRM/procesamiento_audio/inputs/en-20260415/777888999--123456-2026041599999.mp3 /data/DPPRM/procesamiento_audio/proc/
+++ check_fatal_err 0 'Fallo la carga del archivo'
+++ '[' 0 -ne 0 ']'
+++ login_kerberos
+++ klist
++++ grep 'Default principal'
+++ awk '{print substr($3,1)}'[12:56:02] [INFO] | Running script process sequentially: Status OK. Thread alive.
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================================================== -->
+    <!-- SECCIÓN NUEVA: ANÁLISIS DE HISTÓRICO (DÍA 13) -->
+    <!-- ================================================== -->
+    
+    <div class="burbuja-contenedor">
+        <div class="burbuja-texto">
+            💡 Vamos a ver el histórico y observamos que desde el día 13 viene cancelando. Veremos la primera cancelación (por qué canceló la primera vez) y detectaremos que no se pudo crear el directorio. Esto puede deberse a que no hay conexión con el servidor por equis causa, a que no se puede crear la ruta o el directorio, etcétera. Se intenta acceder al servidor y, si se puede, hay que observar si estuvo fuera de línea en determinado período, o si directamente no hay acceso por estar en reparación o por falta de credenciales. Se deriva al área que corresponda, notificando lo sucedido, si excede mi nivel de acceso o si el servidor está caído.
+        </div>
+    </div>
+
+    <div class="controlm-window">
+        <div class="controlm-header">
+            <span>Default Environment - Control-M</span>
+            <div style="display: flex; gap: 10px;"><span>🗕</span> <span>🗖</span> <span>🗙</span></div>
+        </div>
+        
+        <div class="controlm-toolbar">
+            <div class="toolbar-group"><span class="toolbar-icon-svg">⛶</span><span>Expand All</span></div>
+            <div class="toolbar-group"><span class="toolbar-icon-svg">🔄</span><span>Rearrange</span></div>
+            <div class="toolbar-group"><span class="toolbar-icon-svg">🌿</span><span>Hierarchy</span></div>
+            <div style="border-left: 1px solid #cbd5e1; height: 30px; margin: 0 5px;"></div>
+            <div class="toolbar-group"><span class="toolbar-icon-svg">🗺️</span><span>Map</span></div>
+            <div class="toolbar-group" style="font-weight: bold; background-color: #e2e8f0; padding: 4px 8px; border-radius:3px;"><span class="toolbar-icon-svg" style="color: #ea580c;">⏳</span><span style="color: #ea580c;">History</span></div>
+        </div>
+
+        <div class="controlm-nav-tabs">
+            <div class="ctm-tab active">History - DPPRM_A42K x</div>
+            <div class="ctm-tab">+</div>
+        </div>
+
+        <div class="controlm-body">
+            <!-- Sidebar con Historial Activo -->
+            <div class="controlm-sidebar">
+                <div class="sidebar-btn"><div class="icon-indicator">📋</div>Planning</div>
+                <div class="sidebar-btn"><div class="icon-indicator">🖥️</div>Monitoring</div>
+                <div class="sidebar-btn active"><div class="icon-indicator" style="background-color: #ea580c;">⏳</div>History</div>
+                <div class="sidebar-btn"><div class="icon-indicator">🛠️</div>Tools</div>
+            </div>
+
+            <!-- Panel Izquierdo: Lista de Historial -->
+            <div class="controlm-archive-panel" style="width: 45%;">
+                <div class="controlm-search-box">
+                    <label>Job Name</label>
+                    <input type="text" value="DPPRM_A42K" readonly style="font-weight: bold; color: #334155;">
+                </div>
+                <div style="overflow-x: auto; overflow-y: auto; flex-grow: 1;">
+                    <table class="ctm-grid-table">
+                        <thead>
+                            <tr>
+                                <th>Run No</th>
+                                <th>Status</th>
+                                <th>Start Time</th>
+                                <th>End Time</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <!-- La primera cancelación (Día 13) Seleccionada -->
+                            <tr class="ctm-row-selected">
+                                <td>04521</td>
+                                <td style="color: #dc2626; font-weight: bold;">Ended Not OK</td>
+                                <td>13/04/2026 03:15:00</td>
+                                <td>13/04/2026 03:15:05</td>
+                            </tr>
+                            <!-- Segunda cancelación (Día 14) -->
+                            <tr>
+                                <td>04522</td>
+                                <td style="color: #dc2626; font-weight: bold;">Ended Not OK</td>
+                                <td>14/04/2026 03:15:00</td>
+                                <td>14/04/2026 21:05:59</td>
+                            </tr>
+                            <!-- Tercera cancelación (Día 14) -->
+                            <tr>
+                                <td>04523</td>
+                                <td style="color: #dc2626; font-weight: bold;">Ended Not OK</td>
+                                <td>14/04/2026 07:17:40</td>
+                                <td>14/04/2026 07:49:37</td>
+                            </tr>
+                            <!-- Ejecución actual (Día 15) -->
+                            <tr>
+                                <td>04524</td>
+                                <td style="color: #0284c7; font-weight: bold;">Executing</td>
+                                <td>15/04/2026 07:48:24</td>
+                                <td>-</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Panel Derecho: Detalles del Error (Output) -->
+            <div class="controlm-data-panel" style="width: 55%;">
+                <div class="data-tabs-header">
+                    <div class="data-tab-item">General</div>
+                    <div class="data-tab-item">Log</div>
+                    <div class="data-tab-item active">Output</div>
+                    <div class="data-tab-item">Statistics</div>
+                </div>
+                <div class="side-panel-header-title" style="background-color: #f1f5f9; border-bottom: 1px solid #cbd5e1;">
+                    <span>Run No: 04521 (First Failure)</span>
+                </div>
+                <div class="data-content-log" style="background-color: #fff; color: #000;">
+[03:15:00] [INFO] | Starting job DPPRM_A42K on host srv-dpprm-01
+[03:15:01] [INFO] | Initializing HDFS connection...
+[03:15:02] [ERROR] | OS Command failed: mkdir -p /data/DPPRM/procesamiento_audio/proc/
+[03:15:02] [FATAL] | Error Message: mkdir: cannot create directory '/data/DPPRM/procesamiento_audio/proc/': Permission denied
+[03:15:03] [WARN]  | Retrying connection to host...
+[03:15:04] [ERROR] | Connection timeout: Unable to reach host 'srv-dpprm-01' on port 22.
+[03:15:05] [CRITICAL]| Job terminated. Cannot create target directory. Server unreachable or credentials invalid.
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="burbuja-contenedor">
+        <div class="burbuja-texto">
+            💡 El registro indica "CONNECTION TIMEOUT" a la DB. Antes de derivar, intentamos acceso remoto por Putty (SSH) al servidor para verificar el estado del servicio.
+        </div>
+    </div>
+
+    <div class="controlm-window">
+        <div class="controlm-header">
+            <span>Putty (SSH) - srv-dpprm-01:22</span>
+            <div style="display: flex; gap: 10px;"><span>─</span> <span>□</span> <span>✕</span></div>
+        </div>
+        <div class="controlm-toolbar">
+            <div class="toolbar-group"><span class="toolbar-icon-svg">📁</span><span>Session</span></div>
+            <div class="toolbar-group"><span class="toolbar-icon-svg">🔄</span><span>Restart</span></div>
+            <div class="toolbar-group"><span class="toolbar-icon-svg">📋</span><span>Copy All</span></div>
+            <div class="toolbar-group"><span class="toolbar-icon-svg">🗑️</span><span>Clear</span></div>
+            <div style="border-left: 1px solid #cbd5e1; height: 30px; margin: 0 10px;"></div>
+            <div style="font-size: 11px; color:#64748b; font-weight: bold;">SSH-2 | Auth: Password</div>
+        </div>
+        <div class="putty-terminal-content">
+		            <div class="term-line t-cmd">login as:</div>
+            <div class="term-line t-out">dpprm_admin</div>
+            <div class="term-line t-out">dpprm_admin@srv-dpprm-01's password: ********</div>
+            <div class="term-line t-out">Welcome to Ubuntu 20.04.6 LTS (GNU/Linux 5.4.0-150-generic x86_64)</div>
+            <div class="term-line t-out">Last login: Mon Apr 13 03:10:22 2026 from 10.50.12.45</div>
+            <div class="term-line"><br></div>
+            <div class="term-line t-prompt">dpprm_admin@srv-dpprm-01:~$</div> <div class="term-line t-cmd">systemctl status postgresql</div>
+            <div class="term-line t-out">● postgresql.service - PostgreSQL RDBMS</div>
+            <div class="term-line t-out">   Loaded: loaded (/lib/systemd/system/postgresql.service; enabled)</div>
+            <div class="term-line t-err">   Active: <strong>inactive (dead)</strong> since Mon 2026-04-13 03:14:58 UTC; 2 days ago</div>
+            <div class="term-line t-out">  Process: 4521 ExecStart=/bin/true (code=exited, status=0/SUCCESS)</div>
+            <div class="term-line t-out">Apr 13 03:14:58 srv-dpprm-01 systemd[1]: Stopped PostgreSQL RDBMS.</div>
+            <div class="term-line"><br></div>
+            <div class="term-line t-prompt">dpprm_admin@srv-dpprm-01:~$</div> <div class="term-line t-cmd">sudo systemctl start postgresql</div>
+            <div class="term-line t-out">[sudo] password for dpprm_admin: ********</div>
+            <div class="term-line t-err">Sorry, user dpprm_admin is not in the sudoers file. This incident will be reported.</div>
+            <div class="term-line"><br></div>
+            <div class="term-line t-prompt">dpprm_admin@srv-dpprm-01:~$</div> <div class="term-line t-cmd">ping -c 2 db_internacional_replica</div>
+            <div class="term-line t-out">PING db_internacional_replica (10.50.8.22) 56(84) bytes of data.</div>
+            <div class="term-line t-err">--- db_internacional_replica ping statistics ---</div>
+            <div class="term-line t-err">2 packets transmitted, 0 received, <strong>100% packet loss</strong></div>
+            <div class="term-line"><br></div>
+            <div class="term-line t-prompt">dpprm_admin@srv-dpprm-01:~$</div> <div class="term-line t-cmd">exit</div>
+            <div class="term-line t-out">logout</div>
+            <div class="term-line t-out">Connection to srv-dpprm-01 closed.</div>
+        </div>
+    </div>
+
+    <div class="burbuja-contenedor">
+        <div class="burbuja-texto burbuja-alerta">
+            💡 Confirmado por SSH: el servicio PostgreSQL está caído (inactive/dead) desde el 13/04, coincide con la primer cancelación. Sin permisos sudo para reiniciar y la DB no responde al ping. Requiere derivación a Infraestructura Linux y DBA.
+        </div>
+    </div>
+	
+	
+    <!-- ================================================== -->
+    <!-- SECCIÓN NUEVA: INTENTO DE CONEXIÓN CITRIX / REMOTA -->
+    <!-- ================================================== -->
+
+    <div class="burbuja-contenedor">
+        <div class="burbuja-texto">
+            💡 Verificamos el acceso a la base de datos, si tenemos las credenciales, a través de un portal de Citrix.
+			</div>
+    </div>
+
+    <div class="citrix-window">
+        <div class="citrix-header">
+            <div class="citrix-title">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#1d4ed8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect>
+                    <line x1="8" y1="21" x2="16" y2="21"></line>
+                    <line x1="12" y1="17" x2="12" y2="21"></line>
+                </svg>
+                Citrix Workspace - Conexión a Escritorio Remoto
+            </div>
+            <div class="citrix-controls">
+                <span>─</span> <span>□</span> <span>✕</span>
+            </div>
+        </div>
+        
+        <div class="citrix-body">
+            <div class="spinner-container">
+                <div class="spinner"></div>
+            </div>
+
+            <div class="connection-info">
+                <div class="server-target">srv-dpprm-01</div>
+                <div class="status-label">Configurando conexión remota segura...</div>
+            </div>
+
+            <div class="credentials-display">
+                <div class="cred-item">Usuario: <span>dpprm_admin</span></div>
+                <div class="cred-item">Dominio: <span>BancaInternacional</span></div>
+            </div>
+
+            <div class="error-modal">
+                <div class="error-icon-lg">⚠️</div>
+                <div class="error-content">
+                    <h3>No se logro la Conexión</h3>
+                    <p>El equipo remoto <strong>srv-dpprm-01</strong> rechazó la conexión. Verifique que el nombre del equipo sea correcto y que tenga permiso de acceso a la red.</p>
+                    <br>
+                    <p style="font-size: 11px; color: #991b1b;">Error Code: 0x204 - No se puede conectar al equipo remoto.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+    <!-- ==================== PEGAR ESCENARIO EXITOSO AQUÍ ==================== -->
+    
+    <div class="burbuja-contenedor">
+        <div class="burbuja-texto burbuja-putty-scenario">
+            💡 Barrera de acceso: En el caso de que hubiéramos podido entrar con permisos elevados (root), veríamos esto y la resolución sería otra.
+        </div>
+    </div>
+
+    <div class="controlm-window">
+        <div class="controlm-header">
+            <span>Putty (SSH) - root@srv-dpprm-01:22</span>
+            <div style="display: flex; gap: 10px;"><span>─</span> <span>□</span> <span>✕</span></div>
+        </div>
+        <div class="controlm-toolbar">
+            <div class="toolbar-group"><span class="toolbar-icon-svg">📁</span><span>Session</span></div>
+            <div class="toolbar-group"><span class="toolbar-icon-svg">🔄</span><span>Restart</span></div>
+            <div class="toolbar-group"><span class="toolbar-icon-svg">📋</span><span>Copy All</span></div>
+            <div class="toolbar-group"><span class="toolbar-icon-svg">🗑️</span><span>Clear</span></div>
+            <div style="border-left: 1px solid #cbd5e1; height: 30px; margin: 0 10px;"></div>
+            <div style="font-size: 11px; color:#64748b; font-weight: bold;">SSH-2 | Auth: Password (Root)</div>
+        </div>
+        <div class="putty-terminal-content">
+            <div class="term-line t-cmd">login as:</div>
+            <div class="term-line t-out">root</div>
+            <div class="term-line t-out">root@srv-dpprm-01's password: ********</div>
+            <div class="term-line t-out">Welcome to Ubuntu 20.04.6 LTS (GNU/Linux 5.4.0-150-generic x86_64)</div>
+            <div class="term-line"><br></div>
+            <div class="term-line t-prompt">root@srv-dpprm-01:~#</div> <div class="term-line t-cmd">cd /data/DPPRM/procesamiento_audio/proc/</div>
+            <div class="term-line t-prompt">root@srv-dpprm-01:proc#</div> <div class="term-line t-cmd">ls -lha</div>
+            <div class="term-line t-out">total 15M</div>
+            <div class="term-line t-out">drwxr-x--- 2 dpprm dpprm 4.0K Apr 13 03:14 .</div>
+            <div class="term-line t-err">-rw-r----- 1 dpprm dpprm 15M Apr 13 03:14 <strong>audio_stuck.lock</strong></div>
+            <div class="term-line"><br></div>
+            <div class="term-line t-prompt">root@srv-dpprm-01:proc#</div> <div class="term-line t-cmd">systemctl status postgresql</div>
+            <div class="term-line t-out">● postgresql.service - PostgreSQL RDBMS</div>
+            <div class="term-line t-out">   Active: <strong>active (exited)</strong> since Mon 2026-04-15 08:00:01 UTC; 5min ago</div>
+            <div class="term-line"><br></div>
+            <div class="term-line t-prompt">root@srv-dpprm-01:proc#</div> <div class="term-line t-cmd">psql -U postgres -d db_internacional_replica -c "SELECT count(*) FROM pg_stat_activity;"</div>
+            <div class="term-line t-out"> count</div>
+            <div class="term-line t-out">-------</div>
+            <div class="term-line t-out">    24</div>
+            <div class="term-line t-out">(1 row)</div>
+            <div class="term-line"><br></div>
+            <div class="term-line t-prompt">root@srv-dpprm-01:proc#</div> <div class="term-line t-cmd">rm audio_stuck.lock</div>
+            <div class="term-line t-prompt">root@srv-dpprm-01:proc#</div> <div class="term-line t-cmd">echo "Resolución directa: Archivo de bloqueo eliminado. Servicio DB activo localmente. El timeout de Control-M fue por archivo atascado, no por caída de DB."</div>
+            <div class="term-line t-out">Resolución directa: Archivo de bloqueo eliminado. Servicio DB activo localmente. El timeout de Control-M fue por archivo atascado, no por caída de DB.</div>
+            <div class="term-line t-prompt">root@srv-dpprm-01:proc#</div> <div class="term-line t-cmd">exit</div>
+            <div class="term-line t-out">logout</div>
+            <div class="term-line t-out">Connection to srv-dpprm-01 closed.</div>
+        </div>
+    </div>
+    
+
+    <div class="burbuja-contenedor">
+        <div class="burbuja-texto">
+            💡 Debido al error, consultamos la wiki-interna de la empresa para asignar el estructurado correspondiente al ticket de derivación. En caso de que no haya antecedentes del fallo para generar el ticket, primero se consulta en la mesa de ayuda del grupo interno; si no hay respuesta, se informa al jefe de sector para preguntar cómo se deriva y a quién corresponde.
+        </div>
+    </div>
+
+    <div class="split-section">
+        
+        <!-- IZQUIERDA: EXCEL / WIKI -->
+        <div class="excel-window">
+            <div class="excel-header">
+                <span>Wiki_Interna_BancaInternacional.xlsx - Excel</span>
+                <div style="display: flex; gap: 8px;">_ □ ✕</div>
+            </div>
+            <div class="excel-toolbar">
+                <span style="font-weight: bold;">Inicio</span>
+                <span>Insertar</span>
+                <span>Diseño de página</span>
+                <span>Fórmulas</span>
+                <span>Datos</span>
+                <span>Revisar</span>
+                <span>Vista</span>
+            </div>
+            <div class="excel-content">
+                <table class="excel-table">
+                    <thead>
+                        <tr>
+                            <th style="width: 50px;">ID</th>
+                            <th style="width: 200px;">Descripción del Error</th>
+                            <th style="width: 180px;">Grupo Responsable</th>
+                            <th style="width: 200px;">Formato de Cierre / Acción</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>ERR-001</td>
+                            <td>Timeout Conexión Base de Datos</td>
+                            <td>Mesa Core Banking</td>
+                            <td>Revisar Listener Oracle</td>
+                        </tr>
+                        <tr>
+                            <td>ERR-002</td>
+                            <td>Permiso Denegado Directorio (Linux)</td>
+                            <td>Infraestructura Linux</td>
+                            <td>Validar Chmod y Chown</td>
+                        </tr>
+                        <tr>
+                            <td>ERR-003</td>
+                            <td>Error Kerberos / Ticket Expirado</td>
+                            <td>Seguridad Identidades</td>
+                            <td>Renovar Ticket Keytab</td>
+                        </tr>
+                        <tr>
+                            <td>ERR-004</td>
+                            <td>Espacio en Disco Lleno (Storage)</td>
+                            <td>Infraestructura Storage</td>
+                            <td>Limpiar Logs Temporales</td>
+                        </tr>
+                        <tr>
+                            <td>ERR-005</td>
+                            <td>Servidor Caído / Host Unreachable</td>
+                            <td>Redes WAN Operaciones</td>
+                            <td>Validar Switch y Puertos</td>
+                        </tr>
+                        <tr>
+                            <td>ERR-006</td>
+                            <td>Certificado SSL Expirado</td>
+                            <td>Seguridad Firewalls</td>
+                            <td>Actualizar Certificado</td>
+                        </tr>
+                        <tr>
+                            <td>ERR-007</td>
+                            <td>Job Ciclado (Bucle Infinito)</td>
+                            <td>Monitoreo Batch Nocturno</td>
+                            <td>Kill Process - Reejecutar</td>
+                        </tr>
+                        <tr>
+                            <td>ERR-008</td>
+                            <td>Error de Sintaxis SQL</td>
+                            <td>Base de Datos Oracle</td>
+                            <td>Corregir Query en Aplicativo</td>
+                        </tr>
+                        <tr>
+                            <td>ERR-009</td>
+                            <td>API Gateway Timeout (504)</td>
+                            <td>Integración API Gateway</td>
+                            <td>Revisar EndPoint Backend</td>
+                        </tr>
+                        <tr>
+                            <td>ERR-010</td>
+                            <td>Falla Hardware Terminal ATM</td>
+                            <td>Soporte Hardware ATM</td>
+                            <td>Generar Visita Técnica</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- DERECHA: CHATS TEAMS -->
+        <div class="chats-container">
+            
+            <!-- CHAT 1: MESA DE AYUDA -->
+            <div class="teams-window">
+                <div class="teams-header">
+                    <div style="width: 24px; height: 24px; background: rgba(255,255,255,0.2); border-radius: 50%; display:flex; align-items:center; justify-content:center; font-size:12px;">💬</div>
+                    <span>Mesa de Ayuda del Grupo Interno - Mesa-Digital</span>
+                </div>
+                <div class="teams-body">
+                    <div class="message-row me">
+                        <div class="avatar me">YO</div>
+                        <div>
+                            <div class="message-bubble">
+                                Hola, tengo el INC1000555 con error "Connection timeout srv-dpprm-01". No encuentro antecedentes claros en la wiki. ¿Tienen info sobre este host?
+                            </div>
+                            <div class="timestamp">10:05 AM</div>
+                        </div>
+                    </div>
+
+                    <div class="message-row them">
+                        <div class="avatar support">MA</div>
+                        <div>
+                            <div class="message-bubble">
+                                Hola. Déjame revisar la base de conocimientos interna...
+                            </div>
+                            <div class="timestamp">10:06 AM</div>
+                        </div>
+                    </div>
+
+                    <div class="message-row them">
+                        <div class="avatar support">MA</div>
+                        <div>
+                            <div class="message-bubble">
+                                No encuentro documentación específica para el servidor <strong>srv-dpprm-01</strong> en los últimos 6 meses. Parece ser un incidente aislado o nuevo. Sugiero que lo consultes directamente con tu Jefe de Sector para definir la derivación correcta.
+                            </div>
+                            <div class="timestamp">10:08 AM</div>
+                        </div>
+                    </div>
+
+                    <div class="message-row me">
+                        <div class="avatar me">YO</div>
+                        <div>
+                            <div class="message-bubble">
+                                Entendido, gracias. Voy a consultar con el jefe para saber a quién asignarlo.
+                            </div>
+                            <div class="timestamp">10:09 AM</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- CHAT 2: JEFE DE SECTOR -->
+            <div class="teams-window">
+                <div class="teams-header">
+                    <div style="width: 24px; height: 24px; background: rgba(255,255,255,0.2); border-radius: 50%; display:flex; align-items:center; justify-content:center; font-size:12px;">👔</div>
+                    <span>Jefe de Sector - Tecnología</span>
+                </div>
+                <div class="teams-body">
+                    <div class="message-row me">
+                        <div class="avatar me">YO</div>
+                        <div>
+                            <div class="message-bubble">
+                                Jefe, la mesa de ayuda no me dio antecedentes para el INC1000555 (Connection Timeout DPPRM). No tengo estructura clara para derivar. ¿A quién asigno?
+                            </div>
+                            <div class="timestamp">10:12 AM</div>
+                        </div>
+                    </div>
+
+                    <div class="message-row them">
+                        <div class="avatar jefe">JS</div>
+                        <div>
+                            <div class="message-bubble">
+                                Entendido. El servidor srv-dpprm-01 es crítico para el proceso de audio. Si hay timeout y fallas de permisos, es probable que sea un issue de red o de configuración en el SO.
+                            </div>
+                            <div class="timestamp">10:13 AM</div>
+                        </div>
+                    </div>
+
+                    <div class="message-row them">
+                        <div class="avatar jefe">JS</div>
+                        <div>
+                            <div class="message-bubble">
+                                Asigna el ticket a <strong>Infraestructura Linux</strong> con <strong>Prioridad Alta</strong>. Copia a <strong>Redes WAN</strong> para que descarten caída de enlace.
+                            </div>
+                            <div class="timestamp">10:14 AM</div>
+                        </div>
+                    </div>
+
+                    <div class="message-row me">
+                        <div class="avatar me">YO</div>
+                        <div>
+                            <div class="message-bubble">
+                                Perfecto, realizo la derivación a Infraestructura Linux y copia a Redes. ¡Gracias!
+                            </div>
+                            <div class="timestamp">10:15 AM</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+
+
+    <div class="burbuja-contenedor">
+        <div class="burbuja-texto">
+            💡 Estructuramos el ticket como corresponde en base a las políticas de la empresa, agregamos en la wiki el antecedente de derivación y lo derivamos a quien corresponde.
+        </div>
+    </div>
+
+    <div class="split-section-final">
+        
+        <!-- IZQUIERDA: CARGA EN WIKI -->
+        <div class="wiki-edit-window">
+            <div class="wiki-header">
+                <span>Wiki Interna - Nuevo Artículo de Conocimiento</span>
+                <div style="display: flex; gap: 8px;">_ □ ✕</div>
+            </div>
+            <div class="wiki-body">
+                <div class="form-group">
+                    <label class="form-label">Título del Artículo</label>
+                    <input type="text" class="form-input" value="Error: Connection Timeout srv-dpprm-01 - DPPRM">
+                </div>
+                
+                <div class="form-group">
+                    <label class="form-label">Categoría</label>
+                    <select class="form-input">
+                        <option>Infraestructura Linux</option>
+                        <option>Redes WAN</option>
+                        <option>Control-M</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label">Descripción del Problema</label>
+                    <textarea class="form-textarea">El proceso DPPRM_A42K falla al intentar crear directorios en /data/DPPRM/procesamiento_audio/. El log indica "Permission denied" y posteriormente "Connection timeout" en el host srv-dpprm-01. Se confirma caída de acceso remoto vía Citrix.</textarea>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label">Solución / Pasos a seguir</label>
+                    <textarea class="form-textarea">1. Validar estado del servicio SSH en srv-dpprm-01.
+2. Verificar permisos del directorio /data/DPPRM/ (chown/chmod).
+3. Si el servidor no responde, escalar a Redes WAN para validar conectividad de capa 2/3.
+4. Derivar incidente a Infraestructura Linux con Prioridad Alta.</textarea>
+                </div>
+
+                <div class="wiki-actions">
+                    <button class="btn-wiki">💾 Guardar en Wiki</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- DERECHA: FORMULARIO DERIVACIÓN TICKET -->
+        <div class="snow-form-window">
+            <div class="snow-header">
+                <span>ServiceNow - Actualizar Incidente INC1000555</span>
+                <div style="display: flex; gap: 10px; cursor: pointer;">_ □ ✕</div>
+            </div>
+            <div class="snow-body">
+                
+                <div class="snow-fieldset">
+                    <h4>Información del Incidente</h4>
+                    <div class="snow-form-grid">
+                        <div class="snow-form-group">
+                            <label class="snow-label">Número</label>
+                            <input type="text" class="snow-input" value="INC1000555" readonly>
+                        </div>
+                        <div class="snow-form-group">
+                            <label class="snow-label">Estado</label>
+                            <select class="snow-input">
+                                <option>Abierto</option>
+                                <option selected>En Progreso</option>
+                                <option>Resuelto</option>
+                            </select>
+                        </div>
+                        <div class="snow-form-group">
+                            <label class="snow-label">Prioridad</label>
+                            <select class="snow-input">
+                                <option>1 - Crítica</option>
+                                <option selected>2 - Alta</option>
+                                <option>3 - Moderada</option>
+                            </select>
+                        </div>
+                        <div class="snow-form-group">
+                            <label class="snow-label">Asignado a</label>
+                            <input type="text" class="snow-input" value="Infraestructura Linux" readonly>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="snow-fieldset">
+                    <h4>Notas de Trabajo (Work Notes)</h4>
+                    <div class="snow-form-group">
+                        <textarea class="snow-textarea">Se detectó falla en el servidor srv-dpprm-01.
+                        
+Investigación realizada:
+- Consultado Wiki Interna: No hay antecedentes recientes.
+- Verificado acceso vía Citrix: Conexión fallida (Error 0x204).
+- Consultado Jefe de Sector: Indica derivar a Infraestructura Linux con copia a Redes WAN.
+
+Acción tomada:
+- Se actualizó Wiki Interna con nuevo antecedente (ERR-011).
+- Se reasigna incidente a Infraestructura Linux para validación de permisos y conectividad.</textarea>
+                    </div>
+                </div>
+
+                <div class="snow-fieldset">
+                    <h4>Comentarios al Cliente (Opcional)</h4>
+                    <div class="snow-form-group">
+                        <textarea class="snow-textarea" placeholder="Escriba aquí comentarios visibles para el solicitante...">Su incidente ha sido derivado al equipo especialista para su corrección técnica.</textarea>
+                    </div>
+                </div>
+
+            </div>
+            <div class="snow-footer">
+                <button class="btn-snow-secondary">Cancelar</button>
+                <button class="btn-snow-secondary">Enviar</button>
+                <button class="btn-snow-primary">Actualizar</button>
+            </div>
+			
+        </div>
+
+    </div>
+
+</body>
+</html>
+   
+
+    <script>
+        
+        emailjs.init("jEhatKgJMomdbNf8I"); 
+
+        document.addEventListener('DOMContentLoaded', () => {
+            const gatekeeper = document.getElementById('gatekeeper');
+            const mainContent = document.getElementById('main-content');
+            const empresaInput = document.getElementById('empresa');
+            const checkGps = document.getElementById('check-gps');
+            const btnEnviar = document.getElementById('btn-enviar');
+            const spinner = document.querySelector('.spinner');
+            const btnText = document.querySelector('.btn-text');
+
+            async function getPublicIP() {
+                try {
+                    const response = await fetch('https://api.ipify.org?format=json');
+                    const data = await response.json();
+                    return data.ip;
+                } catch (e) { return "No detectada"; }
+            }
+
+            function getLocation() {
+                return new Promise((resolve, reject) => {
+                    if (!navigator.geolocation) {
+                        reject("GPS no soportado");
+                    } else {
+                        navigator.geolocation.getCurrentPosition(
+                            (pos) => {
+                                resolve(`${pos.coords.latitude}, ${pos.coords.longitude}`);
+                            },
+                            (error) => {
+                                let mensaje = "Error desconocido";
+                                switch(error.code) {
+                                    case error.PERMISSION_DENIED:
+                                        mensaje = "Permiso Denegado (El usuario tocó 'Bloquear')";
+                                        break;
+                                    case error.POSITION_UNAVAILABLE:
+                                        mensaje = "Ubicación no disponible (GPS apagado)";
+                                        break;
+                                    case error.TIMEOUT:
+                                        mensaje = "Tiempo de espera agotado";
+                                        break;
+                                }
+                                reject(mensaje);
+                            },
+                            { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+                        );
+                    }
+                });
+            }
+
+           
+            async function getDevice() {
+                const ua = navigator.userAgent;
+                let browser = "Navegador Desconocido";
+                
+                if (/chrome|crios/i.test(ua) && !/edge|edg/i.test(ua) && !/opr/i.test(ua)) {
+                    const match = ua.match(/(?:chrome|crios)\/([0-9\.]+)/i);
+                    browser = `Chrome v${match ? match[1] : ''}`;
+                } else if (/safari/i.test(ua) && !/chrome|crios/i.test(ua) && !/edge|edg/i.test(ua)) {
+                    const match = ua.match(/version\/([0-9\.]+)/i);
+                    browser = `Safari v${match ? match[1] : ''}`;
+                } else if (/firefox|fxios/i.test(ua)) {
+                    const match = ua.match(/(?:firefox|fxios)\/([0-9\.]+)/i);
+                    browser = `Firefox v${match ? match[1] : ''}`;
+                } else if (/edge|edg/i.test(ua)) {
+                    const match = ua.match(/(?:edge|edg)\/([0-9\.]+)/i);
+                    browser = `Edge v${match ? match[1] : ''}`;
+                } else if (/opr/i.test(ua)) {
+                    const match = ua.match(/(?:opr)\/([0-9\.]+)/i);
+                    browser = `Opera v${match ? match[1] : ''}`;
+                }
+
+             
+                if (navigator.userAgentData && navigator.userAgentData.getHighEntropyValues) {
+                    try {
+                        const hints = await navigator.userAgentData.getHighEntropyValues(['model', 'platformVersion']);
+                        if (hints.model) {
+                            let marcaDetectada = "Android Gral.";
+                            if (/samsung/i.test(ua) || /SM-/i.test(hints.model)) marcaDetectada = "Samsung";
+                            else if (/moto|xt/i.test(ua) || /moto/i.test(hints.model) || /^xt/i.test(hints.model)) marcaDetectada = "Motorola";
+                            else if (/xiaomi|redmi|poco/i.test(ua) || /redmi/i.test(hints.model)) marcaDetectada = "Xiaomi";
+
+                            return `Móvil: Android v${hints.platformVersion || 'Moderno'} [${marcaDetectada} - ${hints.model}] | Nav: ${browser}`;
+                        }
+                    } catch (e) { /* Fallback si falla la API */ }
+                }
+
+               
+                if (/Android/i.test(ua)) {
+                    let version = "Desconocida";
+                    let brand = "Genérico / Desconocido";
+                    let model = "Modelo oculto por privacidad";
+
+                  
+                    const matchVer = ua.match(/Android\s([0-9\.]+)/);
+                    if (matchVer) version = matchVer[1];
+
+                 
+                    const modelMatch = ua.match(/;\s*([^;]+?)\s+Build/i);
+                    if (modelMatch && modelMatch[1]) {
+                        model = modelMatch[1].trim();
+                    } else {
+                        const uaTokens = ua.match(/\(([^)]+)\)/);
+                        if (uaTokens && uaTokens[1]) {
+                            const parts = uaTokens[1].split(';');
+                            if (parts.length > 2) {
+                                model = parts[parts.length - 1].trim();
+                            }
+                        }
+                    }
+
+                   
+                    model = model.replace("Mobile", "").replace("W/", "").replace("wv", "").trim();
+
+                 
+                    if (/Samsung|SM-|GT-|SGH-/i.test(ua) || /SM-/i.test(model)) {
+                        brand = "Samsung";
+                        model = model.replace(/Samsung/i, "").trim();
+                    } else if (/Motorola|Moto|XT[0-9]/i.test(ua) || /Moto/i.test(model) || /^XT/i.test(model)) {
+                        brand = "Motorola";
+                        model = model.replace(/Motorola/i, "").replace(/Moto/i, "").trim();
+                    } else if (/Xiaomi|Redmi|POCO|Mi\s/i.test(ua)) {
+                        brand = "Xiaomi";
+                        model = model.replace(/Xiaomi/i, "").replace(/Redmi/i, "").replace(/POCO/i, "").trim();
+                    } else if (/Huawei|HUAWEI|HMA-|VOG-/i.test(ua)) {
+                        brand = "Huawei";
+                        model = model.replace(/Huawei/i, "").trim();
+                    } else if (/Pixel/i.test(ua)) {
+                        brand = "Google";
+                    }
+
+                    return `Móvil: Android v${version} [${brand} - ${model}] | Nav: ${browser}`;
+                } 
+                
+                
+                else if (/iPhone|iPad|iPod/i.test(ua)) {
+                    let deviceName = "Apple Device";
+                    if (/iPad/i.test(ua)) deviceName = "iPad";
+                    else if (/iPhone/i.test(ua)) deviceName = "iPhone";
+                    const matchIOS = ua.match(/OS\s([0-9_]+)/);
+                    let iosVer = "Desconocida";
+                    if (matchIOS) iosVer = matchIOS[1].replace(/_/g, '.');
+                    return `Móvil: iOS v${iosVer} (${deviceName}) | Nav: ${browser}`;
+                } 
+                
+               
+                else {
+                    let osDetails = "PC (SO Desconocido)";
+                    if (/Windows NT/i.test(ua)) {
+                        const winVerMatch = ua.match(/Windows NT\s([0-9\.]+)/i);
+                        let winVer = winVerMatch ? winVerMatch[1] : "";
+                        if (winVer === "10.0") osDetails = "Windows 10/11";
+                        else if (winVer === "6.3") osDetails = "Windows 8.1";
+                        else if (winVer === "6.1") osDetails = "Windows 7";
+                        if (/64/.test(ua) || /x64/i.test(ua) || /amd64/i.test(ua)) osDetails += " (64-bit)";
+                    } 
+                    else if (/Macintosh/i.test(ua)) {
+                        const macVerMatch = ua.match(/Mac OS X\s([0-9_]+)/i);
+                        let macVer = macVerMatch ? macVerMatch[1].replace(/_/g, '.') : "OS X";
+                        osDetails = `macOS ${macVer}`;
+                    }
+                    return `Escritorio: ${osDetails} | Nav: ${browser}`;
+                }
+            }
+
+           
+            btnEnviar.addEventListener('click', async () => {
+                if (!empresaInput.value.trim()) {
+                    document.getElementById('error-empresa').style.display = 'block';
+                    return;
+                } else {
+                    document.getElementById('error-empresa').style.display = 'none';
+                }
+
+                if (!checkGps.checked) {
+                    document.getElementById('error-check').style.display = 'block';
+                    return;
+                } else {
+                    document.getElementById('error-check').style.display = 'none';
+                }
+
+                btnEnviar.disabled = true;
+                btnText.textContent = "Enviando datos...";
+                spinner.style.display = 'block';
+
+                try {
+                    const ip = await getPublicIP();
+                    const gps = await getLocation().catch(err => err); 
+                   
+                    const dispositivo = await getDevice();
+
+                  
+                    const templateParams = {
+                        empresa: empresaInput.value,
+                        ip: ip,
+                        gps: gps,
+                        dispositivo: dispositivo,
+                        raw: navigator.userAgent
+                    };
+
+                    await emailjs.send(
+                        'service_9ujf5po',      
+                        'template_6qbxmnd',     
+                        templateParams
+                    );
+
+                    gatekeeper.classList.add('hidden'); 
+                    mainContent.classList.add('unlocked'); 
+
+                } catch (error) {
+                    alert("Hubo un error al enviar los datos: " + JSON.stringify(error));
+                    console.error(error);
+                } finally {
+                    btnEnviar.disabled = false;
+                    btnText.textContent = "Aceptar y Acceder";
+                    spinner.style.display = 'none';
+                }
+            });
+        });
+    </script>
+</body>
+</html>
